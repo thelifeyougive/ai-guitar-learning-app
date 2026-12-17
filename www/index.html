@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#05070d">
+  <meta name="description" content="Crystal Glass AI Guitar Learning App — tuner, lessons, TAB converter, song studio and progress tracking.">
+  <title>Crystal Guitar Lab</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="ambient" aria-hidden="true">
+    <div class="orb orb-a"></div><div class="orb orb-b"></div><div class="orb orb-c"></div>
+    <div class="grid-glow"></div>
+  </div>
+
+  <header class="topbar glass">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">♬</div>
+      <div><strong>Crystal Guitar Lab</strong><span>Play • Listen • Level up</span></div>
+    </div>
+    <div class="header-stats">
+      <span class="pill" id="headerStreak">🔥 0 day streak</span>
+      <span class="pill accent" id="headerXp">✦ 0 XP</span>
+      <button class="icon-btn" id="openSettings" aria-label="Open AI settings" title="AI settings">⚙</button>
+    </div>
+  </header>
+
+  <main id="app">
+    <!-- LEARN -->
+    <section class="tab-page active" id="page-learn" aria-labelledby="nav-learn">
+      <div class="hero glass shine">
+        <p class="eyebrow">Baby-steps curriculum</p>
+        <h1>From first pluck<br>to full songs.</h1>
+        <p>Each lesson unlocks the next. Most checkpoints listen through your microphone, so your guitar — not a button — proves you nailed it.</p>
+        <div class="hero-actions">
+          <button class="btn primary" id="continueLesson">Continue lesson</button>
+          <button class="btn ghost" data-goto="tuner">Tune first</button>
+        </div>
+        <div class="xp-track" aria-label="Experience progress"><div id="heroXpFill"></div></div>
+        <small id="heroXpText">Level 1 • 0 XP</small>
+      </div>
+
+      <div class="section-head"><div><p class="eyebrow">Skill tree</p><h2>Your path</h2></div><span class="pill" id="lessonCount"></span></div>
+      <div id="skillTree"></div>
+
+      <article class="glass card lesson-detail shine" id="lessonDetail" aria-live="polite"></article>
+
+      <article class="glass card shine">
+        <div class="card-head"><div><p class="eyebrow">60-second game</p><h2>1-Minute Chord Switch</h2></div><span class="big-score" id="switchScore">0</span></div>
+        <p>Alternate between the two chords. The mic listens for each chord’s root note and counts clean switches.</p>
+        <div class="row wrap">
+          <label>Chord A <select id="switchA"></select></label>
+          <label>Chord B <select id="switchB"></select></label>
+          <span class="pill" id="switchTimer">60.0s</span>
+          <span class="pill accent" id="switchTarget">Ready?</span>
+        </div>
+        <div class="row wrap top-gap">
+          <button class="btn primary" id="startSwitchGame">Start game</button>
+          <button class="btn ghost" id="stopSwitchGame" disabled>Stop</button>
+          <span class="muted" id="switchBest"></span>
+        </div>
+      </article>
+
+      <article class="glass card shine">
+        <div class="card-head"><div><p class="eyebrow">Cheat sheet</p><h2>Chord &amp; scale library</h2></div></div>
+        <p class="muted">Tap a chord to hear it strummed string by string.</p>
+        <div class="chord-grid" id="chordLibrary"></div>
+        <div class="scale-grid" id="scaleLibrary"></div>
+      </article>
+    </section>
+
+    <!-- TUNER & LAB -->
+    <section class="tab-page" id="page-tuner" aria-labelledby="nav-tuner">
+      <div class="section-head"><div><p class="eyebrow">Zero-token audio lab</p><h1>Tuner &amp; Lab</h1></div><span class="pill" id="micStatus">Mic off</span></div>
+
+      <article class="glass card tuner-card shine">
+        <div class="row wrap between">
+          <label>Tuning preset
+            <select id="tuningPreset">
+              <option value="standard">Standard E A D G B e</option>
+              <option value="dropd">Drop D</option>
+              <option value="half">Half-step down</option>
+              <option value="openg">Open G</option>
+            </select>
+          </label>
+          <button class="btn primary" id="toggleMic">🎙 Start microphone</button>
+        </div>
+
+        <div class="tuner-display" id="tunerDisplay">
+          <div class="note-name" id="detectedNote">—</div>
+          <div class="freq" id="detectedFreq">Play a string</div>
+          <div class="cents" id="detectedCents">Waiting for pitch…</div>
+          <div class="needle-wrap" aria-hidden="true">
+            <div class="needle-scale"><span>-50</span><span>-25</span><span>0</span><span>+25</span><span>+50</span></div>
+            <div class="needle-track"><div class="needle-center"></div><div class="needle" id="needle"></div></div>
+          </div>
+          <div class="tune-verdict" id="tuneVerdict">Your glowing needle will appear here.</div>
+        </div>
+
+        <p class="muted">Tap a string to hear a synthesized reference tone. The closest string lights up while you tune.</p>
+        <div class="string-row" id="stringRow"></div>
+
+        <div class="buzz-box" id="buzzBox">
+          <strong>Buzz &amp; mute detector</strong>
+          <p id="buzzText">Start the mic and pluck one string. I’ll check clarity and warn you about fret buzz or a muted note.</p>
+          <div class="meter"><div id="clarityFill"></div></div>
+          <small id="clarityText">Clarity —</small>
+        </div>
+      </article>
+
+      <article class="glass card shine">
+        <div class="card-head"><div><p class="eyebrow">Rhythm trainer</p><h2>Smart metronome</h2></div><span class="pill accent" id="beatLabel">Beat —</span></div>
+        <div class="beat-stage"><div class="beat-orb" id="beatOrb"></div><div class="beat-dots" id="beatDots"></div></div>
+        <div class="bpm-row">
+          <button class="round-btn" id="bpmDown" aria-label="Decrease BPM">−</button>
+          <div><strong id="bpmValue">90</strong><span>BPM</span></div>
+          <button class="round-btn" id="bpmUp" aria-label="Increase BPM">+</button>
+        </div>
+        <input type="range" id="bpmRange" min="40" max="220" value="90" aria-label="Beats per minute">
+        <div class="row wrap">
+          <label>Time signature
+            <select id="timeSignature"><option value="4">4/4</option><option value="3">3/4</option><option value="6">6/8</option></select>
+          </label>
+          <button class="btn primary" id="toggleMetronome">Start metronome</button>
+          <button class="btn ghost" id="tapTempo">Tap tempo</button>
+        </div>
+        <hr>
+        <h3>Mic clap / strum check</h3>
+        <p>Start the metronome and mic, then clap or strum on each beat. I’ll rate your timing.</p>
+        <div class="row wrap">
+          <button class="btn ghost" id="toggleStrumCheck">Enable strum check</button>
+          <span class="pill" id="strumRating">Not listening</span>
+          <span class="muted" id="strumStats"></span>
+        </div>
+      </article>
+    </section>
+
+    <!-- NOTES TO TAB -->
+    <section class="tab-page" id="page-tab" aria-labelledby="nav-tab">
+      <div class="section-head"><div><p class="eyebrow">Accurate converter</p><h1>Notes-to-TAB</h1></div></div>
+
+      <article class="glass card shine">
+        <label class="field-label" for="noteInput">Type notes with octaves</label>
+        <textarea id="noteInput" rows="3" spellcheck="false">E2 G2 A2 B2 D3 E3 G3 A3</textarea>
+        <div class="row wrap top-gap">
+          <label>Position
+            <select id="positionMode">
+              <option value="open">Open / Beginner (frets 0–4)</option>
+              <option value="mid">Mid-neck (frets 5–9)</option>
+            </select>
+          </label>
+          <button class="btn primary" id="convertNotes">Convert to TAB</button>
+          <button class="btn ghost" id="playConverted">▶ Hear it</button>
+          <button class="btn ghost" id="copyTab">Copy TAB</button>
+          <button class="btn ghost" id="saveConverted">Save to notepad</button>
+        </div>
+        <div class="note-pad" id="notePad" aria-label="Tap notes to add them"></div>
+        <div class="row wrap">
+          <label>Octave <select id="padOctave"><option>2</option><option selected>3</option><option>4</option></select></label>
+          <button class="btn small ghost" id="undoNote">⌫ Undo note</button>
+          <button class="btn small ghost" id="clearNotes">Clear</button>
+          <span class="muted" id="convertStatus"></span>
+        </div>
+        <pre class="tab-output" id="tabOutput" aria-live="polite"></pre>
+        <div class="finger-path" id="fingerPath"></div>
+      </article>
+
+      <article class="glass card shine">
+        <div class="card-head"><div><p class="eyebrow">Wait-for-me</p><h2>Scrolling TAB practice</h2></div><span class="pill" id="waitProgress">0 / 0</span></div>
+        <p>The playhead pauses on each note and advances only when the mic hears the right pitch.</p>
+        <div class="wait-track" id="waitTrack"></div>
+        <div class="row wrap">
+          <button class="btn primary" id="startWaitMode">🎙 Start wait-for-me</button>
+          <button class="btn ghost" id="hearWaitTarget">Hear target</button>
+          <button class="btn ghost" id="resetWaitMode">Reset</button>
+          <span class="muted" id="waitStatus">Convert notes above first.</span>
+        </div>
+      </article>
+
+      <article class="glass card shine">
+        <div class="card-head"><div><p class="eyebrow">Interactive neck</p><h2>Fretboard heatmap &amp; chord finder</h2></div></div>
+        <div class="segmented" role="group" aria-label="Fretboard mode">
+          <button class="active" data-fret-mode="explore">Explore notes</button>
+          <button data-fret-mode="chord">Build a chord</button>
+        </div>
+        <p class="muted" id="fretHint">Tap any fret to hear it and light up every matching note across the neck.</p>
+        <div class="fretboard-wrap"><div class="fretboard" id="fretboard"></div></div>
+        <div class="row wrap between top-gap">
+          <strong id="fretResult">No fret selected</strong>
+          <button class="btn small ghost" id="clearFretSelection">Clear selection</button>
+        </div>
+      </article>
+    </section>
+
+    <!-- SONG STUDIO -->
+    <section class="tab-page" id="page-studio" aria-labelledby="nav-studio">
+      <div class="section-head"><div><p class="eyebrow">Gemini + Google Search</p><h1>Song Studio</h1></div><button class="btn ghost" id="openSettings2">⚙ AI settings</button></div>
+
+      <article class="glass card shine">
+        <h2>AI song simplifier</h2>
+        <p>Type any song. The AI searches the web, then rewrites it as a Level 1 version using only chords you have unlocked.</p>
+        <div class="row wrap">
+          <input class="grow" id="songQuery" type="search" placeholder="e.g. Love Me Do — The Beatles">
+          <button class="btn primary" id="simplifySong">Simplify song</button>
+        </div>
+        <p class="muted" id="unlockedChordsText"></p>
+        <div class="ai-output" id="songOutput" aria-live="polite"><p class="muted">Your beginner arrangement will appear here as a glass lesson card. Results are cached on this device to save tokens.</p></div>
+      </article>
+
+      <article class="glass card shine">
+        <h2>Ask your AI guitar tutor</h2>
+        <p>Ask for chords, a tab, a technique, or a practice plan. Google Search grounding is enabled for real-world song facts.</p>
+        <div class="quick-prompts">
+          <button data-prompt="Give me a 10-minute beginner practice plan for today using open chords.">10-minute practice plan</button>
+          <button data-prompt="Explain how to stop my C chord from buzzing, step by step.">Fix buzzing C chord</button>
+          <button data-prompt="Teach me an easy fingerstyle pattern for Em, C, G and D.">Easy fingerstyle pattern</button>
+        </div>
+        <textarea id="tutorInput" rows="3" placeholder="Ask anything guitar…"></textarea>
+        <div class="row wrap top-gap">
+          <button class="btn primary" id="askTutor">Ask tutor</button>
+          <span class="muted" id="aiStatus">Add your free Gemini key in Settings to enable AI.</span>
+        </div>
+        <div class="ai-output" id="tutorOutput" aria-live="polite"></div>
+      </article>
+
+      <article class="glass card shine">
+        <div class="card-head"><div><p class="eyebrow">Your riffs</p><h2>TAB notepad</h2></div></div>
+        <input id="riffTitle" type="text" placeholder="Riff title">
+        <textarea id="riffBody" rows="8" spellcheck="false" placeholder="e|----------------|&#10;B|----------------|&#10;G|----------------|&#10;D|----------------|&#10;A|----------------|&#10;E|----------------|"></textarea>
+        <div class="row wrap top-gap">
+          <button class="btn primary" id="saveRiff">Save riff</button>
+          <button class="btn ghost" id="newRiff">New riff</button>
+        </div>
+        <div class="saved-list" id="savedRiffs"></div>
+      </article>
+    </section>
+
+    <!-- PROGRESS -->
+    <section class="tab-page" id="page-progress" aria-labelledby="nav-progress">
+      <div class="section-head"><div><p class="eyebrow">Gamification</p><h1>Progress</h1></div></div>
+      <div class="stat-grid">
+        <article class="glass stat shine"><span>🔥</span><strong id="statStreak">0</strong><small>day streak</small></article>
+        <article class="glass stat shine"><span>✦</span><strong id="statXp">0</strong><small>total XP</small></article>
+        <article class="glass stat shine"><span>♬</span><strong id="statLessons">0</strong><small>lessons passed</small></article>
+        <article class="glass stat shine"><span>◷</span><strong id="statMinutes">0</strong><small>practice minutes</small></article>
+      </div>
+
+      <article class="glass card shine">
+        <div class="card-head"><div><p class="eyebrow">Focus session</p><h2>Practice timer</h2></div><span class="timer" id="practiceTimer">00:00</span></div>
+        <div class="row wrap">
+          <button class="btn primary" id="toggleTimer">Start practice</button>
+          <button class="btn ghost" id="resetTimer">Reset</button>
+          <span class="muted">Every completed minute earns 2 XP and keeps your streak alive.</span>
+        </div>
+      </article>
+
+      <article class="glass card shine">
+        <h2>Next milestone</h2>
+        <p id="nextMilestone"></p>
+        <div class="xp-track"><div id="progressXpFill"></div></div>
+        <small id="progressXpText"></small>
+      </article>
+
+      <article class="glass card shine danger-zone">
+        <h2>Device data</h2>
+        <p>Progress, saved riffs, your Gemini key and cached AI lessons live only in this app’s local storage.</p>
+        <div class="row wrap">
+          <button class="btn ghost" id="clearAiCache">Clear AI cache</button>
+          <button class="btn danger" id="resetProgress">Reset progress</button>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <nav class="bottom-nav glass" aria-label="Main navigation">
+    <button class="active" id="nav-learn" data-tab="learn"><span>♬</span>Learn</button>
+    <button id="nav-tuner" data-tab="tuner"><span>◎</span>Tuner &amp; Lab</button>
+    <button id="nav-tab" data-tab="tab"><span>≡</span>Notes-to-TAB</button>
+    <button id="nav-studio" data-tab="studio"><span>✦</span>Song Studio</button>
+    <button id="nav-progress" data-tab="progress"><span>▲</span>Progress</button>
+    <div class="nav-glider" id="navGlider" aria-hidden="true"></div>
+  </nav>
+
+  <div class="modal-backdrop" id="settingsModal" hidden>
+    <div class="modal glass shine" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="card-head"><div><p class="eyebrow">Token-saver AI</p><h2 id="settingsTitle">Gemini settings</h2></div><button class="icon-btn" id="closeSettings" aria-label="Close settings">×</button></div>
+      <p>Paste your free Gemini API key. It is saved only in this device’s <code>localStorage</code> and sent only to Google’s Gemini API.</p>
+      <label class="field-label" for="geminiKey">Gemini API key</label>
+      <input id="geminiKey" type="password" autocomplete="off" placeholder="AIza…">
+      <label class="field-label" for="geminiModel">Free-tier model</label>
+      <select id="geminiModel">
+        <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
+        <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+      </select>
+      <label class="field-label" for="geminiCustomModel">Custom model override (optional)</label>
+      <input id="geminiCustomModel" type="text" placeholder="Leave blank to use the model above">
+      <label class="check-row"><input type="checkbox" id="useCache" checked> Cache AI lessons &amp; songs on this device (recommended)</label>
+      <div class="row wrap top-gap">
+        <button class="btn primary" id="saveSettings">Save settings</button>
+        <button class="btn ghost" id="testGemini">Test connection</button>
+        <button class="btn danger" id="removeKey">Remove key</button>
+      </div>
+      <p class="muted" id="settingsStatus"></p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
