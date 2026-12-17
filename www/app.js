@@ -765,20 +765,31 @@ async function callGemini(prompt,statusEl){
     if(statusEl) statusEl.textContent='Loaded from your on-device cache — 0 tokens spent.';
     return cache[cacheKey].text;
   }
-  for(let attempt=0;attempt<3;attempt++){
-    if(statusEl) statusEl.textContent=attempt?'Retrying…':'Searching the web and thinking…';
+  // Google Search grounding is not included on the Gemini API free tier for
+  // Gemini 3+ models: a free key gets an instant 429 when google_search is
+  // attached, even with token quota to spare. Try grounded first (paid keys
+  // keep real web sources), then fall back to a plain call so a free key
+  // still works instead of cooling down and failing the same way 3 times.
+  const groundingFlag='crystalGuitarLab.noGrounding.'+model;
+  let useSearch=!(Date.now()-(+localStorage.getItem(groundingFlag)||0)<7*24*60*60*1000);
+  let fellBack=false;
+  for(let attempt=0;attempt<4;attempt++){
+    if(statusEl) statusEl.textContent=useSearch?'Searching the web and thinking…':'Thinking… (web search needs a paid Gemini key, so this answer comes from the model alone)';
     let response;
     try{
+      const body={contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:.65,maxOutputTokens:2200}};
+      if(useSearch) body.tools=[{google_search:{}}];
       response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
         method:'POST',
         headers:{'Content-Type':'application/json','x-goog-api-key':s.key},
-        body:JSON.stringify({
-          contents:[{parts:[{text:prompt}]}],
-          tools:[{google_search:{}}],
-          generationConfig:{temperature:.65,maxOutputTokens:2200}
-        })
+        body:JSON.stringify(body)
       });
     }catch(e){ throw new Error('Network error. Check your connection and try again.'); }
+    if(response.status===429&&useSearch){
+      useSearch=false; fellBack=true;
+      if(statusEl) statusEl.textContent='Web search is not on the free Gemini tier — retrying without it so your free key still works…';
+      continue;
+    }
     if(response.status===429){
       let wait=45;
       const retryAfter=+response.headers.get('Retry-After');
@@ -803,8 +814,9 @@ async function callGemini(prompt,statusEl){
       const unique=[...new Map(sources.map(w=>[w.uri,w])).values()].slice(0,5);
       text+='\n\n### Sources\n'+unique.map(w=>`- [${w.title||w.uri}](${w.uri})`).join('\n');
     }
+    if(fellBack) localStorage.setItem(groundingFlag,String(Date.now()));
     if(s.useCache){ cache[cacheKey]={text,at:Date.now()}; writeCache(cache); }
-    if(statusEl) statusEl.textContent='Done — saved to your on-device cache.';
+    if(statusEl) statusEl.textContent=fellBack?'Done without web search (free-tier limit) — saved to your on-device cache.':'Done — saved to your on-device cache.';
     return text;
   }
   throw new Error('Still rate-limited after cooling down. Give it a minute, then try again — cached lessons still work offline.');
