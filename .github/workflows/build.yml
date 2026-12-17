@@ -42,7 +42,10 @@ jobs:
           # refuses to install an update signed with a different key.
           # Convert the repo's stable key to JKS and put it where both the
           # Capacitor template signing config and the default debug signing
-          # look for it.
+          # look for it. The template ships its own debug.keystore; it must
+          # be removed first, otherwise keytool keeps the template's key
+          # under the same alias and the stable key is never used.
+          rm -f android/app/debug.keystore
           keytool -importkeystore -noprompt \
             -srckeystore signing/debug.p12 -srcstoretype PKCS12 -srcstorepass android \
             -srcalias androiddebugkey \
@@ -50,6 +53,11 @@ jobs:
             -deststorepass android -destalias androiddebugkey -destkeypass android
           mkdir -p ~/.android
           cp android/app/debug.keystore ~/.android/debug.keystore
+          # Fail loudly if the signing certificate is not the stable key.
+          keytool -list -v -keystore android/app/debug.keystore \
+            -storepass android -alias androiddebugkey \
+            | grep -i "SHA256:" \
+            | grep -qi "1D:53:63:35:C3:C9:85:D6:5D:C4:D9:61:5D:A2:A9:F9:9C:9C:56:6E:0F:B4:8E:C8:62:0D:A9:64:B8:C0:51:11"
 
       - name: Set Android version from package.json
         run: |
