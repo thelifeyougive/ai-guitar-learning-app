@@ -69,7 +69,20 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          # Maven Central occasionally returns 403/5xx for dependency
+          # downloads; retry the build a few times before giving up.
+          for attempt in 1 2 3; do
+            if ./gradlew assembleDebug; then
+              break
+            fi
+            if [ "$attempt" = "3" ]; then
+              echo "Build failed after 3 attempts."
+              exit 1
+            fi
+            echo "Build attempt $attempt failed; retrying in 25s..."
+            sleep 25
+          done
+          test -f app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v6
