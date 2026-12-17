@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -33,6 +36,13 @@ jobs:
       - name: Sync web files into Android project
         run: npx cap sync android
 
+      - name: Set Android version from package.json
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          CODE=$(node -p "const [a,b,c]=require('./package.json').version.split('.').map(Number); a*10000+b*100+c")
+          sed -i -E "s/versionCode [0-9]+/versionCode $CODE/; s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+
       - name: Add Microphone Permission to AndroidManifest.xml
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
@@ -51,3 +61,26 @@ jobs:
         with:
           name: guitar-app-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; skipping."
+            exit 0
+          fi
+          APK="crystal-guitar-lab-$TAG.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
+          gh release create "$TAG" "$APK" \
+            --title "Crystal Guitar Lab $TAG" \
+            --notes "### Crystal Guitar Lab — $TAG
+
+          #### What's new
+          * **Gemini free-tier fix:** Song Studio now retries without Google Search grounding when a free Gemini key hits the grounding 429 limit, and remembers that fallback for a week — so the AI tutor and song simplifier work on free keys instead of cooling down and failing.
+          * **Version bump:** App version set to $VERSION (Android versionName and versionCode are now taken from package.json during the build).
+          * **APK attached:** The Android APK built from this commit is attached to this release.
+
+          Everything from v1.0.0 is included: crystal glass UI, mic tuner and buzz check, metronome and rhythm check, step-by-step curriculum, Notes-to-TAB converter, chord/scale library, AI tutor with on-device caching, streaks and XP."
