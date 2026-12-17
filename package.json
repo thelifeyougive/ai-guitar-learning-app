@@ -1,1 +1,13 @@
-{"dependencies":{"@capacitor/android":"^8.0.0","@capacitor/core":"^8.0.0"},"description":"AI Guitar Learning App with glassy UI, tuner, and Notes-to-TAB converter","devDependencies":{"@capacitor/cli":"^8.0.0"},"name":"ai-guitar-learning-app","private":true,"version":"1.0.1"}
+{
+  "dependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/core": "^8.0.0"
+  },
+  "description": "AI Guitar Learning App with glassy UI, tuner, and Notes-to-TAB converter",
+  "devDependencies": {
+    "@capacitor/cli": "^8.0.0"
+  },
+  "name": "ai-guitar-learning-app",
+  "private": true,
+  "version": "1.0.1"
+}

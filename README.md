@@ -3,10 +3,12 @@
 A complete, responsive AI Guitar Learning App in vanilla HTML, CSS and JavaScript.
 No build step and no external audio files.
 
-**Current version: 1.0.1** — Gemini free-tier fix: Song Studio retries
-without Google Search grounding when a free key hits the grounding rate
-limit, and remembers that fallback for a week. GitHub Actions builds the
-Android APK and publishes it to the matching GitHub Release.
+**Current version: 1.0.1** — Stable APK signing: every build is signed
+with the same key (`signing/debug.p12`), so updates install over previous
+versions. (The first v1.0.0/v1.0.1 builds were each signed with a throwaway
+CI key, so uninstall the old app once before installing the fixed v1.0.1.)
+Includes the Gemini free-tier fix. GitHub Actions builds the Android APK
+and publishes it to the matching GitHub Release.
 
 ## Project structure
 
