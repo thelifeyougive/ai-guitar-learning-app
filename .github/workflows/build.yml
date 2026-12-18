@@ -5,9 +5,6 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -36,36 +33,6 @@ jobs:
       - name: Sync web files into Android project
         run: npx cap sync android
 
-      - name: Use stable signing key
-        run: |
-          # Every CI runner otherwise generates a fresh debug key, and Android
-          # refuses to install an update signed with a different key.
-          # Convert the repo's stable key to JKS and put it where both the
-          # Capacitor template signing config and the default debug signing
-          # look for it. The template ships its own debug.keystore; it must
-          # be removed first, otherwise keytool keeps the template's key
-          # under the same alias and the stable key is never used.
-          rm -f android/app/debug.keystore
-          keytool -importkeystore -noprompt \
-            -srckeystore signing/debug.p12 -srcstoretype PKCS12 -srcstorepass android \
-            -srcalias androiddebugkey \
-            -destkeystore android/app/debug.keystore -deststoretype JKS \
-            -deststorepass android -destalias androiddebugkey -destkeypass android
-          mkdir -p ~/.android
-          cp android/app/debug.keystore ~/.android/debug.keystore
-          # Fail loudly if the signing certificate is not the stable key.
-          keytool -list -v -keystore android/app/debug.keystore \
-            -storepass android -alias androiddebugkey \
-            | grep -i "SHA256:" \
-            | grep -qi "1D:53:63:35:C3:C9:85:D6:5D:C4:D9:61:5D:A2:A9:F9:9C:9C:56:6E:0F:B4:8E:C8:62:0D:A9:64:B8:C0:51:11"
-
-      - name: Set Android version from package.json
-        run: |
-          VERSION=$(node -p "require('./package.json').version")
-          CODE=$(node -p "const [a,b,c]=require('./package.json').version.split('.').map(Number); a*10000+b*100+c")
-          sed -i -E "s/versionCode [0-9]+/versionCode $CODE/; s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" android/app/build.gradle
-          grep -E "versionCode|versionName" android/app/build.gradle
-
       - name: Add Microphone Permission to AndroidManifest.xml
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
@@ -77,48 +44,10 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          # Maven Central occasionally returns 403/5xx for dependency
-          # downloads; retry the build a few times before giving up.
-          for attempt in 1 2 3; do
-            if ./gradlew assembleDebug; then
-              break
-            fi
-            if [ "$attempt" = "3" ]; then
-              echo "Build failed after 3 attempts."
-              exit 1
-            fi
-            echo "Build attempt $attempt failed; retrying in 25s..."
-            sleep 25
-          done
-          test -f app/build/outputs/apk/debug/app-debug.apk
+          ./gradlew assembleDebug
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v6
         with:
           name: guitar-app-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Publish GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          VERSION=$(node -p "require('./package.json').version")
-          TAG="v$VERSION"
-          APK="crystal-guitar-lab-$TAG.apk"
-          cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG exists; replacing its APK asset with this fixed build."
-            gh release upload "$TAG" "$APK" --clobber
-            exit 0
-          fi
-          gh release create "$TAG" "$APK" \
-            --title "Crystal Guitar Lab $TAG" \
-            --notes "### Crystal Guitar Lab — $TAG
-
-          #### What's new
-          * **Stable APK signing (install fix):** Every build is now signed with the same key, so updates install over previous versions. The first v1.0.0/v1.0.1 builds were each signed with a throwaway CI key, so Android refused to install one over the other — uninstall the old app once, install this fixed v1.0.1, and future updates will install normally.
-          * **Gemini free-tier fix (from 1.0.1):** Song Studio retries without Google Search grounding when a free Gemini key hits the grounding 429 limit, and remembers that fallback for a week.
-          * **Version bump:** App version set to $VERSION (Android versionName and versionCode are now taken from package.json during the build).
-          * **APK attached:** The Android APK built from this commit is attached to this release.
-
-          Everything from v1.0.0 is included: crystal glass UI, mic tuner and buzz check, metronome and rhythm check, step-by-step curriculum, Notes-to-TAB converter, chord/scale library, AI tutor with on-device caching, streaks and XP."
