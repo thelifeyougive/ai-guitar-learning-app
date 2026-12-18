@@ -41,9 +41,15 @@ jobs:
       - name: Add Microphone Permission to AndroidManifest.xml
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          if ! grep -q "android.permission.RECORD_AUDIO" "$MANIFEST"; then
-            sed -i 's|</manifest>|    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n</manifest>|' "$MANIFEST"
-          fi
+          # Capacitor's WebView mic capture needs BOTH permissions declared:
+          # RECORD_AUDIO and MODIFY_AUDIO_SETTINGS. Without the second one,
+          # getUserMedia is denied even when Microphone shows Allowed.
+          for PERM in RECORD_AUDIO MODIFY_AUDIO_SETTINGS; do
+            if ! grep -q "android.permission.$PERM" "$MANIFEST"; then
+              sed -i "s|</manifest>|    <uses-permission android:name=\"android.permission.$PERM\" />\n</manifest>|" "$MANIFEST"
+            fi
+          done
+          grep "uses-permission" "$MANIFEST"
 
       - name: Build Debug APK
         working-directory: android
