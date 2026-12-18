@@ -33,6 +33,11 @@ jobs:
       - name: Sync web files into Android project
         run: npx cap sync android
 
+      - name: Set Android version to 1.0.1
+        run: |
+          sed -i -E 's/versionCode [0-9]+/versionCode 10001/; s/versionName "[^"]*"/versionName "1.0.1"/' android/app/build.gradle
+          grep -E 'versionCode|versionName' android/app/build.gradle
+
       - name: Add Microphone Permission to AndroidManifest.xml
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
