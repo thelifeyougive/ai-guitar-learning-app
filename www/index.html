@@ -87,6 +87,12 @@
           <button class="btn primary" id="toggleMic">🎙 Start microphone</button>
         </div>
 
+        <div class="mic-level" aria-live="polite">
+          <div class="row between"><strong>Mic level</strong><span class="muted" id="micLevelText">Mic off — tap Start microphone</span></div>
+          <div class="meter mic-meter"><div id="micLevelFill"></div></div>
+          <small>Pluck a string: the bar should jump even before a note locks in. No movement? Check Android Settings &gt; Apps &gt; Crystal Guitar Lab &gt; Permissions &gt; Microphone.</small>
+        </div>
+
         <div class="tuner-display" id="tunerDisplay">
           <div class="note-name" id="detectedNote">—</div>
           <div class="freq" id="detectedFreq">Play a string</div>
@@ -262,6 +268,43 @@
         <small id="progressXpText"></small>
       </article>
 
+      <article class="glass card shine" id="appearanceCard">
+        <div class="card-head"><div><p class="eyebrow">Make it yours</p><h2>Appearance</h2></div><span class="pill accent">v1.0.1</span></div>
+        <p class="muted">Tune the crystal glass to your taste. Settings save on this device automatically.</p>
+
+        <span class="field-label">Accent color</span>
+        <div class="swatch-row" id="accentSwatches" role="group" aria-label="Accent color presets">
+          <button type="button" class="swatch" data-accent="#35e6ff" style="--sw:#35e6ff" aria-label="Cyan accent"></button>
+          <button type="button" class="swatch" data-accent="#8b7cff" style="--sw:#8b7cff" aria-label="Violet accent"></button>
+          <button type="button" class="swatch" data-accent="#2dffb3" style="--sw:#2dffb3" aria-label="Emerald accent"></button>
+          <button type="button" class="swatch" data-accent="#ffb340" style="--sw:#ffb340" aria-label="Amber accent"></button>
+          <button type="button" class="swatch" data-accent="#ff5fa2" style="--sw:#ff5fa2" aria-label="Pink accent"></button>
+          <button type="button" class="swatch" data-accent="#4da3ff" style="--sw:#4da3ff" aria-label="Blue accent"></button>
+          <label class="swatch-custom">Custom <input type="color" id="accentCustom" value="#35e6ff" aria-label="Custom accent color"></label>
+        </div>
+
+        <label class="setting-row"><span>Glass strength <small id="glassVal"></small></span>
+          <input type="range" id="setGlass" min="2" max="18" step="1" aria-label="Glass strength"></label>
+        <label class="setting-row"><span>Glass blur <small id="blurVal"></small></span>
+          <input type="range" id="setBlur" min="0" max="40" step="1" aria-label="Glass blur"></label>
+        <label class="setting-row"><span>Glow intensity <small id="glowVal"></small></span>
+          <input type="range" id="setGlow" min="0" max="100" step="1" aria-label="Glow intensity"></label>
+        <label class="setting-row"><span>Corner radius <small id="radiusVal"></small></span>
+          <input type="range" id="setRadius" min="8" max="36" step="1" aria-label="Corner radius"></label>
+        <label class="setting-row"><span>Background animation speed <small id="animVal"></small></span>
+          <input type="range" id="setAnimSpeed" min="25" max="200" step="5" aria-label="Background animation speed"></label>
+        <label class="setting-row"><span>Mic sensitivity <small id="micSensVal"></small></span>
+          <input type="range" id="setMicSensitivity" min="50" max="400" step="10" aria-label="Microphone sensitivity"></label>
+
+        <label class="check-row"><input type="checkbox" id="setBgAnim"> Animated glowing background</label>
+        <label class="check-row"><input type="checkbox" id="setReduceMotion"> Reduce motion</label>
+
+        <div class="row wrap top-gap">
+          <button class="btn ghost" id="resetAppearance">Reset appearance</button>
+          <span class="muted">Crystal Guitar Lab • Version 1.0.1</span>
+        </div>
+      </article>
+
       <article class="glass card shine danger-zone">
         <h2>Device data</h2>
         <p>Progress, saved riffs, your Gemini key and cached AI lessons live only in this app’s local storage.</p>
@@ -287,7 +330,7 @@
       <div class="card-head"><div><p class="eyebrow">Token-saver AI</p><h2 id="settingsTitle">Gemini settings</h2></div><button class="icon-btn" id="closeSettings" aria-label="Close settings">×</button></div>
       <p>Paste your free Gemini API key. It is saved only in this device’s <code>localStorage</code> and sent only to Google’s Gemini API.</p>
       <label class="field-label" for="geminiKey">Gemini API key</label>
-      <input id="geminiKey" type="password" autocomplete="off" placeholder="AIza…">
+      <input id="geminiKey" type="password" autocomplete="off" placeholder="Paste your Gemini API key">
       <label class="field-label" for="geminiModel">Free-tier model</label>
       <select id="geminiModel">
         <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>

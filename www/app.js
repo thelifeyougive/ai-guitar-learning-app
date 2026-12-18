@@ -71,6 +71,72 @@ function addXp(amount,why){
 }
 const levelInfo=()=>{ const level=Math.floor(state.xp/200)+1; return {level,into:state.xp%200,pct:(state.xp%200)/2}; };
 
+/* ---------- appearance settings (v1.0.1) ---------- */
+const APPEARANCE_KEY='cgl-appearance-v1';
+const APP_VERSION='1.0.1';
+const defaultAppearance={accent:'#35e6ff',glass:6,blur:22,glow:55,radius:24,animSpeed:100,micSensitivity:180,bgAnim:true,reduceMotion:false};
+let appearance={...defaultAppearance};
+function loadAppearance(){
+  try{ appearance={...defaultAppearance,...JSON.parse(localStorage.getItem(APPEARANCE_KEY)||'{}')}; }
+  catch(e){ appearance={...defaultAppearance}; }
+  // Clamp anything stale/hand-edited so a bad value can't break the UI.
+  if(!/^#[0-9a-f]{6}$/i.test(appearance.accent)) appearance.accent=defaultAppearance.accent;
+  appearance.glass=clamp(+appearance.glass||defaultAppearance.glass,2,18);
+  appearance.blur=clamp(+appearance.blur||0,0,40);
+  appearance.glow=clamp(+appearance.glow||0,0,100);
+  appearance.radius=clamp(+appearance.radius||defaultAppearance.radius,8,36);
+  appearance.animSpeed=clamp(+appearance.animSpeed||defaultAppearance.animSpeed,25,200);
+  appearance.micSensitivity=clamp(+appearance.micSensitivity||defaultAppearance.micSensitivity,50,400);
+  appearance.bgAnim=appearance.bgAnim!==false;
+  appearance.reduceMotion=!!appearance.reduceMotion;
+  return appearance;
+}
+function saveAppearance(){ try{ localStorage.setItem(APPEARANCE_KEY,JSON.stringify(appearance)); }catch(e){} }
+function applyAppearance(){
+  const r=document.documentElement.style;
+  r.setProperty('--accent',appearance.accent);
+  r.setProperty('--cyan',appearance.accent); // existing rules reference --cyan
+  r.setProperty('--glass-opacity',(appearance.glass/100).toFixed(3));
+  r.setProperty('--glass-blur',appearance.blur+'px');
+  r.setProperty('--glow',(appearance.glow/100).toFixed(2));
+  r.setProperty('--radius',appearance.radius+'px');
+  r.setProperty('--anim-speed',(appearance.animSpeed/100).toFixed(2));
+  document.body.classList.toggle('no-bg-anim',!appearance.bgAnim);
+  document.body.classList.toggle('reduce-motion',appearance.reduceMotion);
+  if(typeof mic!=='undefined'&&mic.gain) mic.gain.gain.value=appearance.micSensitivity/100;
+  syncAppearanceControls();
+}
+function syncAppearanceControls(){
+  const set=(id,val)=>{ const el=$(id); if(el) el.value=val; };
+  const label=(id,text)=>{ const el=$(id); if(el) el.textContent=text; };
+  set('#accentCustom',appearance.accent);
+  set('#setGlass',appearance.glass); label('#glassVal',appearance.glass+'%');
+  set('#setBlur',appearance.blur); label('#blurVal',appearance.blur+'px');
+  set('#setGlow',appearance.glow); label('#glowVal',appearance.glow+'%');
+  set('#setRadius',appearance.radius); label('#radiusVal',appearance.radius+'px');
+  set('#setAnimSpeed',appearance.animSpeed); label('#animVal',appearance.animSpeed+'%');
+  set('#setMicSensitivity',appearance.micSensitivity); label('#micSensVal',appearance.micSensitivity+'%');
+  const bg=$('#setBgAnim'); if(bg) bg.checked=appearance.bgAnim;
+  const rm=$('#setReduceMotion'); if(rm) rm.checked=appearance.reduceMotion;
+  $$('#accentSwatches .swatch').forEach(b=>b.classList.toggle('active',b.dataset.accent.toLowerCase()===appearance.accent.toLowerCase()));
+}
+function initAppearance(){
+  loadAppearance(); applyAppearance();
+  const update=(patch)=>{ appearance={...appearance,...patch}; saveAppearance(); applyAppearance(); };
+  $$('#accentSwatches .swatch').forEach(b=>b.addEventListener('click',()=>update({accent:b.dataset.accent})));
+  $('#accentCustom')?.addEventListener('input',e=>update({accent:e.target.value}));
+  const slider=(id,key)=>$(id)?.addEventListener('input',e=>update({[key]:+e.target.value}));
+  slider('#setGlass','glass'); slider('#setBlur','blur'); slider('#setGlow','glow');
+  slider('#setRadius','radius'); slider('#setAnimSpeed','animSpeed'); slider('#setMicSensitivity','micSensitivity');
+  $('#setBgAnim')?.addEventListener('change',e=>update({bgAnim:e.target.checked}));
+  $('#setReduceMotion')?.addEventListener('change',e=>update({reduceMotion:e.target.checked}));
+  $('#resetAppearance')?.addEventListener('click',()=>{
+    appearance={...defaultAppearance}; saveAppearance(); applyAppearance();
+    toast('Appearance reset to Crystal defaults.');
+  });
+}
+window.CGLAppearance={version:APP_VERSION,defaults:defaultAppearance,load:loadAppearance,apply:applyAppearance,get:()=>({...appearance})};
+
 /* ---------- synthesized plucked string (Karplus–Strong) ---------- */
 let audioCtx=null; const pluckCache=new Map();
 function ensureAudio(){
@@ -104,11 +170,11 @@ function strumChord(name){
 }
 
 /* ---------- microphone pitch engine ---------- */
-const mic={stream:null,analyser:null,raf:0,on:false,lastPitchAt:0,prevRms:0,lastOnsetAt:0,peakRms:0,peakAt:0};
+const mic={stream:null,source:null,gain:null,analyser:null,track:null,raf:0,on:false,starting:false,lastPitchAt:0,lastLevelAt:0,prevRms:0,lastOnsetAt:0,peakRms:0,peakAt:0};
 const pitchHandlers=new Set(), onsetHandlers=new Set();
 function autoCorrelate(buffer,sampleRate){
   let rms=0; for(const v of buffer) rms+=v*v; rms=Math.sqrt(rms/buffer.length);
-  if(rms<.008) return {freq:-1,clarity:0,rms};
+  if(rms<.005) return {freq:-1,clarity:0,rms}; // quiet strings count; clarity gate below rejects noise
   const trimmed=buffer.slice();
   let r1=0,r2=trimmed.length-1; const threshold=.2;
   for(let i=0;i<trimmed.length/2;i++) if(Math.abs(trimmed[i])<threshold){r1=i;break;}
@@ -133,27 +199,103 @@ function autoCorrelate(buffer,sampleRate){
   if(freq<55||freq>1400) return {freq:-1,clarity,rms};
   return {freq,clarity,rms};
 }
+function setMicStatus(text,levelText){
+  const s=$('#micStatus'); if(s) s.textContent=text;
+  if(levelText!==undefined){ const l=$('#micLevelText'); if(l) l.textContent=levelText; }
+}
+function micErrorMessage(err){
+  switch(err?.name){
+    case 'NotAllowedError':
+    case 'SecurityError':
+      return '🎙 Microphone permission is blocked. Allow it in Android Settings > Apps > Crystal Guitar Lab > Permissions > Microphone, then tap Start microphone again.';
+    case 'NotFoundError':
+    case 'OverconstrainedError':
+      return '🎙 No microphone was found on this device.';
+    case 'NotReadableError':
+    case 'AbortError':
+      return '🎙 The microphone is busy in another app. Close other apps using the mic (calls, recorder, camera), then try again.';
+    default:
+      return '🎙 Microphone could not start'+(err?.name?' ('+err.name+')':'')+'. Check the mic permission in Android Settings > Apps > Crystal Guitar Lab > Permissions, then try again.';
+  }
+}
+async function resumeAudio(){
+  if(audioCtx&&audioCtx.state!=='running'){ try{ await audioCtx.resume(); }catch(e){} }
+}
 async function startMic(){
-  if(mic.on) return true;
-  if(!navigator.mediaDevices?.getUserMedia){ toast('Microphone is not available in this browser.'); return false; }
+  if(mic.on){ await resumeAudio(); return true; }
+  if(mic.starting) return false;
+  if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){
+    const msg='🎙 Microphone needs a secure context and getUserMedia support, which this WebView is not providing.';
+    toast(msg); setMicStatus('Mic unavailable',msg); return false;
+  }
+  mic.starting=true;
+  setMicStatus('🎙 Starting mic…','Waiting for microphone permission…');
   try{
     const ctx=ensureAudio();
-    mic.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-    const source=ctx.createMediaStreamSource(mic.stream);
+    try{
+      // Raw audio is best for pitch detection…
+      mic.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    }catch(firstErr){
+      // …but some Android WebViews reject those constraints. Plain audio
+      // still works for tuning, so fall back before giving up.
+      if(firstErr?.name==='NotAllowedError'||firstErr?.name==='SecurityError') throw firstErr;
+      mic.stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    }
+    // Capacitor WebViews often leave the AudioContext suspended even
+    // after permission is granted — resume AFTER getUserMedia resolves,
+    // otherwise the analyser only ever sees silence.
+    await resumeAudio();
+    mic.source=ctx.createMediaStreamSource(mic.stream);
+    mic.gain=ctx.createGain();
+    mic.gain.gain.value=(appearance?.micSensitivity||180)/100; // boost quiet guitars
     mic.analyser=ctx.createAnalyser(); mic.analyser.fftSize=2048; mic.analyser.smoothingTimeConstant=.15;
-    source.connect(mic.analyser); mic.on=true;
-    $('#micStatus').textContent='🎙 Mic listening'; $('#toggleMic').textContent='Stop microphone';
+    mic.source.connect(mic.gain); mic.gain.connect(mic.analyser);
+    mic.track=mic.stream.getAudioTracks()[0]||null;
+    if(mic.track){
+      mic.track.addEventListener('ended',()=>{
+        if(!mic.on) return;
+        stopMic('🎙 Mic disconnected — tap Start microphone to reconnect.');
+        toast('Microphone disconnected. Tap Start microphone to try again.');
+      });
+      mic.track.addEventListener('mute',()=>{ if(mic.on) setMicStatus('🎙 Mic muted','Mic is muted by the system — check other apps / Android mic privacy settings.'); });
+      mic.track.addEventListener('unmute',()=>{ if(mic.on) setMicStatus('🎙 Mic listening','Listening — pluck a string.'); });
+    }
+    mic.on=true; mic.prevRms=0; mic.peakRms=0;
+    setMicStatus('🎙 Mic listening','Listening — pluck a string and watch the level bar.');
+    $('#toggleMic').textContent='Stop microphone';
     micLoop(); toast('Microphone on — play a string.');
     return true;
   }catch(err){
-    toast('Mic permission was blocked. Allow microphone access, then try again.');
-    $('#micStatus').textContent='Mic blocked'; return false;
-  }
+    const msg=micErrorMessage(err);
+    toast(msg); setMicStatus('Mic blocked',msg);
+    mic.stream?.getTracks().forEach(t=>t.stop()); mic.stream=null;
+    return false;
+  }finally{ mic.starting=false; }
 }
-function stopMic(){
+function stopMic(statusText){
   mic.on=false; cancelAnimationFrame(mic.raf);
-  mic.stream?.getTracks().forEach(t=>t.stop()); mic.stream=null;
-  $('#micStatus').textContent='Mic off'; $('#toggleMic').textContent='🎙 Start microphone';
+  try{ mic.source?.disconnect(); }catch(e){}
+  try{ mic.gain?.disconnect(); }catch(e){}
+  try{ mic.analyser?.disconnect(); }catch(e){}
+  mic.stream?.getTracks().forEach(t=>t.stop());
+  mic.stream=null; mic.source=null; mic.gain=null; mic.analyser=null; mic.track=null;
+  const fill=$('#micLevelFill'); if(fill) fill.style.width='0%';
+  setMicStatus(statusText||'Mic off',statusText||'Mic off — tap Start microphone');
+  const btn=$('#toggleMic'); if(btn) btn.textContent='🎙 Start microphone';
+}
+/* Android can suspend audio when the app is backgrounded or interrupted;
+   wake it back up when the user returns or taps, if the mic is on. */
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&mic.on) resumeAudio(); });
+document.addEventListener('pointerdown',()=>{ if(mic.on) resumeAudio(); },{passive:true});
+function updateMicLevel(rms,now){
+  if(now-mic.lastLevelAt<90) return; mic.lastLevelAt=now;
+  const fill=$('#micLevelFill'); if(!fill) return;
+  fill.style.width=clamp(Math.sqrt(rms)*220,0,100).toFixed(1)+'%';
+  const label=$('#micLevelText'); if(!label) return;
+  label.textContent=rms>.35?'Very loud — move the phone a little further from the guitar.'
+    :rms>.02?'Hearing you — nice and clear.'
+    :rms>.006?'Hearing sound — pluck a bit harder or raise Mic sensitivity in Progress > Appearance.'
+    :'Listening… no sound yet. Pluck a string close to the phone.';
 }
 function micLoop(){
   if(!mic.on) return;
@@ -173,20 +315,21 @@ function micLoop(){
     data.cents=Math.round((data.midiFloat-data.midi)*100); data.name=midiName(data.midi);
   }
   // Onset = a fresh pluck / clap / strum (volume suddenly jumps).
-  if(data.rms>.055&&data.rms>mic.prevRms*1.7&&now-mic.lastOnsetAt>190){
+  if(data.rms>.04&&data.rms>mic.prevRms*1.7&&now-mic.lastOnsetAt>190){
     mic.lastOnsetAt=now; onsetHandlers.forEach(fn=>fn(data));
   }
   mic.prevRms=data.rms;
   if(data.rms>mic.peakRms||now-mic.peakAt>2500){mic.peakRms=data.rms;mic.peakAt=now;}
+  updateMicLevel(data.rms,now);
   updateTuner(data);
   pitchHandlers.forEach(fn=>fn(data));
 }
 /* A gate stops one sustained note being counted many times. It re-arms
    when the sound decays, so repeated notes need a real re-pluck. */
-function makePitchGate(callback,{minClarity=.8,minRms=.016,maxCents=48}={}){
+function makePitchGate(callback,{minClarity=.8,minRms=.012,maxCents=48}={}){
   let armed=true,lastHit=0;
   return data=>{
-    if(data.rms<.011) armed=true;
+    if(data.rms<.008) armed=true;
     if(!armed||data.freq<=0||data.clarity<minClarity||data.rms<minRms||Math.abs(data.cents)>maxCents) return;
     if(data.time-lastHit<420) return;
     armed=false; lastHit=data.time; callback(data);
@@ -203,8 +346,8 @@ function renderStrings(){
 }
 function updateTuner(data){
   const display=$('#tunerDisplay');
-  if(data.freq<=0||data.clarity<.55||data.rms<.01){
-    if(data.rms>=.025) updateBuzz(data);
+  if(data.freq<=0||data.clarity<.5||data.rms<.006){
+    if(data.rms>=.015) updateBuzz(data);
     return;
   }
   $('#detectedNote').textContent=data.name;
@@ -232,7 +375,7 @@ function updateBuzz(data){
   $('#clarityFill').style.width=clarityPct+'%';
   $('#clarityText').textContent=`Clarity ${clarityPct}% • volume ${(data.rms*100).toFixed(1)}%`;
   const box=$('#buzzBox'), text=$('#buzzText');
-  if(data.rms<.018){ text.textContent='That note died very quickly — it may be muted. Lift your other fingers off the string and pluck again.'; box.style.borderColor='rgba(255,179,64,.65)'; }
+  if(data.rms<.012){ text.textContent='That note died very quickly — it may be muted. Lift your other fingers off the string and pluck again.'; box.style.borderColor='rgba(255,179,64,.65)'; }
   else if(data.clarity<.68||data.highRatio>.34){ text.textContent='⚠ Possible fret buzz. Press closer to the metal fret wire (not on top of it), use your fingertip, and keep the string from touching neighbouring fingers.'; box.style.borderColor='rgba(255,179,64,.75)'; }
   else if(data.clarity>.88){ text.textContent='✦ Clean note. Clear pitch, healthy sustain, no obvious buzz.'; box.style.borderColor='rgba(45,255,179,.65)'; }
   else { text.textContent='Mostly clean, but a little fuzzy. Try a firmer fingertip and pluck over the sound hole / pickups.'; box.style.borderColor='rgba(53,230,255,.5)'; }
@@ -926,6 +1069,7 @@ document.addEventListener('pointermove',e=>{
 
 /* ---------- wiring ---------- */
 function init(){
+  initAppearance();
   renderStrings(); renderBeatDots(); setBpm(90);
   renderSkillTree(); renderLibrary(); renderNotePad(); renderFretboard();
   convertNotes(); renderRiffs(); renderProgress(); renderTimer();

@@ -2,7 +2,8 @@
 :root{
   --bg:#05070d; --text:#f5f8ff; --muted:#a9b6cc; --cyan:#35e6ff; --emerald:#2dffb3;
   --amber:#ffb340; --pink:#ff5fa2; --violet:#8b7cff; --danger:#ff6473;
-  --glass:rgba(255,255,255,.06); --glass-strong:rgba(255,255,255,.10);
+  --accent:#35e6ff; --glass-opacity:.06; --glass-blur:22px; --glow:.55; --anim-speed:1;
+  --glass:rgba(255,255,255,var(--glass-opacity)); --glass-strong:rgba(255,255,255,calc(var(--glass-opacity) + .04));
   --border:1px solid rgba(255,255,255,.16); --radius:24px;
   --shadow:0 24px 60px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.20), inset 0 -1px 0 rgba(255,255,255,.04);
   --nav-h:78px; color-scheme:dark;
@@ -11,7 +12,7 @@
 html{scroll-behavior:smooth}
 body{
   margin:0; min-height:100dvh; color:var(--text); background:
-    radial-gradient(900px 600px at 15% -10%,rgba(53,230,255,.20),transparent 60%),
+    radial-gradient(900px 600px at 15% -10%,color-mix(in srgb,var(--accent) 20%,transparent),transparent 60%),
     radial-gradient(800px 600px at 95% 10%,rgba(255,95,162,.16),transparent 60%),
     radial-gradient(900px 700px at 50% 115%,rgba(45,255,179,.13),transparent 60%),var(--bg);
   font-family:Inter,ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -29,10 +30,10 @@ code{background:rgba(255,255,255,.1);padding:.1em .35em;border-radius:6px}
 /* Animated ambient glass background */
 .ambient{position:fixed;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
 .orb{position:absolute;border-radius:50%;filter:blur(46px);opacity:.72;mix-blend-mode:screen;will-change:transform}
-.orb-a{width:46vmax;height:46vmax;left:-18vmax;top:-20vmax;background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.75),rgba(53,230,255,.42) 32%,transparent 68%);animation:driftA 16s ease-in-out infinite alternate}
-.orb-b{width:42vmax;height:42vmax;right:-18vmax;top:8vmax;background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.65),rgba(255,95,162,.38) 34%,transparent 68%);animation:driftB 19s ease-in-out infinite alternate}
-.orb-c{width:44vmax;height:44vmax;left:24vw;bottom:-26vmax;background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.55),rgba(45,255,179,.34) 34%,transparent 68%);animation:driftC 22s ease-in-out infinite alternate}
-.grid-glow{position:absolute;inset:0;background:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:54px 54px;mask-image:radial-gradient(circle at 50% 35%,black,transparent 78%);animation:gridFloat 18s linear infinite}
+.orb-a{width:46vmax;height:46vmax;left:-18vmax;top:-20vmax;background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.75),rgba(53,230,255,.42) 32%,transparent 68%);animation:driftA calc(16s / var(--anim-speed)) ease-in-out infinite alternate}
+.orb-b{width:42vmax;height:42vmax;right:-18vmax;top:8vmax;background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.65),rgba(255,95,162,.38) 34%,transparent 68%);animation:driftB calc(19s / var(--anim-speed)) ease-in-out infinite alternate}
+.orb-c{width:44vmax;height:44vmax;left:24vw;bottom:-26vmax;background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.55),rgba(45,255,179,.34) 34%,transparent 68%);animation:driftC calc(22s / var(--anim-speed)) ease-in-out infinite alternate}
+.grid-glow{position:absolute;inset:0;background:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:54px 54px;mask-image:radial-gradient(circle at 50% 35%,black,transparent 78%);animation:gridFloat calc(18s / var(--anim-speed)) linear infinite}
 @keyframes driftA{to{transform:translate(9vw,7vh) scale(1.12)}}
 @keyframes driftB{to{transform:translate(-8vw,10vh) scale(.9)}}
 @keyframes driftC{to{transform:translate(-10vw,-8vh) scale(1.14)}}
@@ -40,15 +41,16 @@ code{background:rgba(255,255,255,.1);padding:.1em .35em;border-radius:6px}
 
 /* Glass material */
 .glass{
-  background:linear-gradient(145deg,rgba(255,255,255,.11),rgba(255,255,255,.045) 42%,rgba(255,255,255,.025));
+  background:linear-gradient(145deg,rgba(255,255,255,calc(var(--glass-opacity) + .05)),rgba(255,255,255,calc(var(--glass-opacity) * .75)) 42%,rgba(255,255,255,calc(var(--glass-opacity) * .42)));
   background-color:var(--glass); border:var(--border); border-radius:var(--radius);
-  box-shadow:var(--shadow); backdrop-filter:blur(22px) saturate(165%); -webkit-backdrop-filter:blur(22px) saturate(165%);
+  box-shadow:var(--shadow),0 0 calc(30px * var(--glow)) color-mix(in srgb,var(--accent) calc(var(--glow) * 32%),transparent);
+  backdrop-filter:blur(var(--glass-blur)) saturate(165%); -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(165%);
   position:relative;
 }
 .shine{overflow:hidden;isolation:isolate}
 .shine::before{content:"";position:absolute;inset:-40% -70%;z-index:0;pointer-events:none;
   background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.16) 50%,transparent 58%);
-  transform:translateX(-65%) rotate(.001deg);animation:glassSweep 7.5s ease-in-out infinite}
+  transform:translateX(-65%) rotate(.001deg);animation:glassSweep calc(7.5s / var(--anim-speed)) ease-in-out infinite}
 .shine::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;border-radius:inherit;
   background:radial-gradient(520px circle at var(--mx,18%) var(--my,0%),rgba(255,255,255,.15),transparent 42%);opacity:.75;transition:opacity .3s}
 .shine>*{position:relative;z-index:1}
@@ -201,3 +203,20 @@ input[type=range]{padding:0;accent-color:var(--cyan);height:34px}
   opacity:0;pointer-events:none;transition:.3s;text-align:center;font-weight:750}.toast.show{opacity:1;transform:translate(-50%,0)}
 @media(max-width:560px){.brand span{display:none}.header-stats .pill{display:none}.string-row{gap:5px}.string-btn{font-size:.86rem}.bottom-nav button{font-size:.58rem}.card{border-radius:21px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
+
+/* v1.0.1: mic level + appearance settings */
+.mic-level{margin:16px 0 4px;padding:14px 16px;border-radius:18px;border:var(--border);background:rgba(255,255,255,.045)}
+.mic-meter{height:14px;margin:10px 0 7px}
+.mic-meter>div{background:linear-gradient(90deg,var(--emerald),var(--accent),var(--amber),var(--danger));transition:width .09s linear}
+.swatch-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0 16px}
+.swatch{width:42px;height:42px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:radial-gradient(circle at 32% 28%,#fff,var(--sw) 55%);box-shadow:0 0 calc(16px * var(--glow)) var(--sw);transition:transform .18s,border-color .18s}
+.swatch:hover{transform:translateY(-2px) scale(1.05)}
+.swatch.active{border-color:#fff;transform:scale(1.12);box-shadow:0 0 0 3px rgba(255,255,255,.35),0 0 calc(22px * var(--glow)) var(--sw)}
+.swatch-custom{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border:var(--border);border-radius:999px;background:rgba(255,255,255,.055)}
+.swatch-custom input[type=color]{width:38px;height:32px;padding:2px;border:0;background:transparent;cursor:pointer}
+.setting-row{display:block;margin:13px 0;font-weight:700;color:#dbe6f7}
+.setting-row span{display:flex;justify-content:space-between;gap:12px}
+.setting-row small{color:var(--accent);font-weight:800}
+.setting-row input[type=range]{width:100%}
+body.no-bg-anim .orb,body.no-bg-anim .grid-glow{animation:none!important}
+body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
